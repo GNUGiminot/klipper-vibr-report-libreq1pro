@@ -54,6 +54,9 @@ class LibreTests(unittest.TestCase):
    p=Path(td)/'adxl345-vibr_sp30_00_p1.csv';p.write_bytes(b'sample\n');a=report.archive_own([str(p)],td,'20261202_120000')
    self.assertFalse(p.exists())
    with tarfile.open(a) as t:self.assertEqual(t.extractfile(p.name).read(),b'sample\n')
+ def test_missing_measurements_are_not_silently_accepted(self):
+  with tempfile.TemporaryDirectory() as td:
+   with self.assertRaises(ValueError):report.wait_current_run(str(Path(td)/"*.csv"),3,timeout=0)
  def test_synthetic_html_without_printer(self):
   with tempfile.TemporaryDirectory() as td:
    d=Path(td);samples=d/'samples';samples.mkdir()

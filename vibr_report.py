@@ -216,6 +216,18 @@ def wait_written(paths, timeout=30.0):
         time.sleep(1.0)
 
 
+def wait_current_run(pattern, expected, timeout=30.):
+    end = time.time() + timeout
+    while True:
+        paths = sorted(glob.glob(pattern))
+        if not expected or len(paths) == expected:
+            wait_written(paths)
+            return paths
+        if len(paths) > expected or time.time() >= end:
+            raise ValueError("Incomplete measurement run: expected %d CSVs, found %d" % (expected, len(paths)))
+        time.sleep(.25)
+
+
 def cache_path(arch):
     return arch.replace("vibr_data_", "vibr_energy_").replace(".tar.gz", ".json")
 
@@ -507,6 +519,7 @@ def main():
     ap.add_argument("--clean", action="store_true",
                     help="этот тест начинает новую серию: прежние тесты в сравнение не попадают")
     ap.add_argument("--run-id", help="Only CSVs of this exact LibreQ1Pro measurement run")
+    ap.add_argument("--expected-count", type=int, default=0, help="Required CSV count of the current run")
     a = ap.parse_args()
     if a.run_id and not re.match(r"^[0-9_]+$", a.run_id):
         ap.error("invalid run ID")
@@ -529,8 +542,7 @@ def main():
     elif a.input:
         recs = measure(find_csv(a.input))
     else:
-        own = sorted(glob.glob("/tmp/*-vibr_%s_sp*.csv" % a.run_id if a.run_id else OWN_GLOB))
-        wait_written(own)
+        own = wait_current_run("/tmp/*-vibr_%s_sp*.csv" % a.run_id if a.run_id else OWN_GLOB, a.expected_count)
         if len(own) >= 3:
             recs = measure([(p, None) for p in own])
         elif a.run_id:

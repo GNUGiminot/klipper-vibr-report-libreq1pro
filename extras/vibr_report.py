@@ -61,7 +61,7 @@ class VibrReport:
             run_id = gcmd.get('RUN_ID', '')
             if not re.fullmatch(r'[0-9_]+', run_id) or run_id != self.run_id:
                 raise gcmd.error('Missing or mismatched run ID; use VIBR_TEST')
-            argv += ['--run-id', run_id]
+            argv += ['--run-id', run_id, '--expected-count', str(gcmd.get_int('EXPECTED', minval=1, maxval=750))]
         if gcmd.get_int('CLEAN', 0, minval=0, maxval=1):
             argv.append('--clean')
         if gcmd.get_int('ALLOW_UP', 0, minval=0, maxval=1):
