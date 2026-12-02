@@ -12,6 +12,7 @@ if [ ! -x "$ROOT/.venv/bin/python" ]; then "$PYTHON" -m venv "$ROOT/.venv"; fi
 "$ROOT/.venv/bin/python" -m pip install --no-index --find-links "$ROOT/offline/linux-aarch64-cp313" -r "$ROOT/requirements.txt"
 "$ROOT/.venv/bin/python" -m pip check
 "$ROOT/.venv/bin/python" "$ROOT/vibr_report.py" --help >/dev/null
+if [ "${VIBR_PREPARE_ONLY:-0}" = 1 ]; then echo "Environment prepared only; no integration files or links changed."; exit 0; fi
 STAMP=$(date +%Y%m%d_%H%M%S)
 link_file() {
  local target="$1" source="$2"
