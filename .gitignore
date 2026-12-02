@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+vibr_test.installed.cfg
+artifacts/
+private/
