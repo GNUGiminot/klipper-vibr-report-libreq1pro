@@ -1,3 +1,5 @@
+# Правка LibreQ1Pro: в Klipper остаётся только мост запуска.
+# Расчёт с собственным NumPy выполняется в .venv, штатная среда не меняется.
 # LibreQ1Pro vibration report bridge. GPL-3.0.
 # Only this module loads in Klipper; NumPy runs in a separate Python environment.
 import datetime
