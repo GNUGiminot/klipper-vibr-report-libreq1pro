@@ -68,7 +68,7 @@ class VibrReport:
             argv.append('--allow-up')
         self.results.mkdir(parents=True, exist_ok=True)
         self.log = open(self.results / 'last_report.log', 'wb')
-        env = dict(os.environ, PYTHONNOUSERSITE='1', MPLBACKEND='Agg')
+        env = dict(os.environ, PYTHONNOUSERSITE='1', MPLBACKEND='Agg', OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1')
         try:
             self.process = subprocess.Popen(argv, cwd=self.root, stdout=self.log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         except Exception:
