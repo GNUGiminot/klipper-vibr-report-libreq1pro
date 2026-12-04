@@ -1,3 +1,21 @@
+# klipper-vibr-report-libreq1pro
+
+[English](README.en.md) · Русский
+
+Интерактивные отчёты по скоростным вибрациям для LibreQ1Pro.
+
+![Реальный замер Q1 Pro](docs/images/vibr-test-report.png)
+
+## Установка из GitHub
+
+```bash
+git clone https://github.com/GNUGiminot/klipper-vibr-report-libreq1pro.git
+cd klipper-vibr-report-libreq1pro
+bash install.sh
+```
+
+Добавлять include следует выше блока SAVE_CONFIG в простое принтера. После изменения Python-кода перезапустить процесс Klipper.
+
 # klipper-vibr-report for LibreQ1Pro
 
 Speed-dependent vibration measurements and offline HTML/CSV reports for QIDI Q1 Pro running LibreQ1Pro and modern Klipper. Separate adaptation of [klipper-vibr-report](https://github.com/GNUGiminot/klipper-vibr-report); original GPL-3.0 licensing and ShakeTune motion-pattern attribution are retained.
@@ -63,3 +81,7 @@ STOP останавливает только расчёт отчёта, а не 
 `bash start.sh --stdata tests-45.stdata tests-135.stdata --output report.html` читает записи команды CREATE_VIBRATIONS_PROFILE и строит таблицы по углам, дробным скоростям, энергии и частотам пиков. Повторы сводятся медианой энергии. Записи AXES_SHAPER_CALIBRATION и старые квадратные VIBR_TEST используют другие методики. Пакеты NumPy и Zstandard входят в офлайн-комплект ARM64.
 
 Импорт STDATA использует тот же интерактивный шаблон, что и VIBR_TEST. Направление выбирается над графиком. Параметры Orca можно задать вручную или передать файл через `--gcode path/to/job.gcode`. Уровни нормируются внутри каждого направления, а скорость и число повторов доступны в исходных данных.
+
+## Текущие замеры и настройки Orca
+
+VIBR_TEST использует измерения текущего запуска. Скорости, слой, ширина линии и объёмный расход читаются из последнего G-code. Импорт ShakeTune теперь тоже выбирает последний G-code автоматически. Для явного выбора служит --gcode. Имя файла отображается в HTML. Несохранённые в G-code изменения открытого профиля Orca недоступны анализатору.

@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from vibr_report import F_LO, F_HI, psd, find_peaks, speed_step, read_slicer, slicer_inputs, render_html
+from vibr_report import F_LO, F_HI, psd, find_peaks, speed_step, read_slicer, slicer_inputs, render_html, latest_gcode, default_dirs
 
 NAME = re.compile(r'^vib_an(\d+)_(\d+)sp(\d+)_(\d+)(?:_|$)')
 
@@ -106,6 +106,13 @@ def main():
     parser.add_argument('--gcode', type=Path, help='Orca G-code for current profile data')
     parser.add_argument('--accel', type=int, help='Known measurement acceleration in mm/s²')
     args = parser.parse_args()
+    if args.gcode is None:
+        folder, _ = default_dirs(str(Path.home()))
+        selected = latest_gcode(folder)
+        args.gcode = Path(selected) if selected else None
+    elif args.gcode.is_dir():
+        selected = latest_gcode(str(args.gcode))
+        args.gcode = Path(selected) if selected else None
     try:
         report = build_report(args.files, args.gcode, args.accel)
         with args.output.open('x', encoding='utf-8') as output:

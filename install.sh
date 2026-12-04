@@ -4,15 +4,16 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 CFG="${VIBR_CONFIG_DIR:-$HOME/printer_data/config}"
 KLIPPER="${KLIPPER_PATH:-$HOME/klipper}"
 PYTHON="${VIBR_BASE_PYTHON:-python3}"
-[ -f "$CFG/printer.cfg" ] || { echo "Missing $CFG/printer.cfg" >&2; exit 1; }
-[ -d "$KLIPPER/klippy/extras" ] || { echo "Missing Klipper extras" >&2; exit 1; }
 [ "$(uname -m)" = aarch64 ] || { echo "Bundled offline wheels target Linux aarch64 only" >&2; exit 1; }
+(cd "$ROOT/offline" && sha256sum -c SHA256SUMS)
 "$PYTHON" -c 'import sys; assert sys.version_info[:2] == (3,13), "Requires CPython 3.13 for supplied wheels"'
 if [ ! -x "$ROOT/.venv/bin/python" ]; then "$PYTHON" -m venv "$ROOT/.venv"; fi
 "$ROOT/.venv/bin/python" -m pip install --no-index --find-links "$ROOT/offline/linux-aarch64-cp313" -r "$ROOT/requirements.txt"
 "$ROOT/.venv/bin/python" -m pip check
 "$ROOT/.venv/bin/python" "$ROOT/vibr_report.py" --help >/dev/null
 if [ "${VIBR_PREPARE_ONLY:-0}" = 1 ]; then echo "Environment prepared only; no integration files or links changed."; exit 0; fi
+[ -f "$CFG/printer.cfg" ] || { echo "Missing $CFG/printer.cfg" >&2; exit 1; }
+[ -d "$KLIPPER/klippy/extras" ] || { echo "Missing Klipper extras" >&2; exit 1; }
 STAMP=$(date +%Y%m%d_%H%M%S)
 link_file() {
  local target="$1" source="$2"
