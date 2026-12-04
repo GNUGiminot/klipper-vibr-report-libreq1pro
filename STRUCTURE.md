@@ -9,3 +9,5 @@
 - conversations/: task notes, no access tokens.
 
 - `stdata_report.py` — автономный HTML-отчёт по скоростным замерам ShakeTune, запуск через `start.sh --stdata`.
+
+- `README.en.md`, `docs/images/` — публичные инструкции и реальные изображения для GitHub.
