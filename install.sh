@@ -14,6 +14,13 @@ if [ ! -x "$ROOT/.venv/bin/python" ]; then "$PYTHON" -m venv "$ROOT/.venv"; fi
 if [ "${VIBR_PREPARE_ONLY:-0}" = 1 ]; then echo "Environment prepared only; no integration files or links changed."; exit 0; fi
 [ -f "$CFG/printer.cfg" ] || { echo "Missing $CFG/printer.cfg" >&2; exit 1; }
 [ -d "$KLIPPER/klippy/extras" ] || { echo "Missing Klipper extras" >&2; exit 1; }
+"$PYTHON" - <<'PYIDLE'
+import json,urllib.request
+url='http://127.0.0.1:7125/printer/objects/query?webhooks&print_stats&pause_resume&virtual_sdcard'
+state=json.load(urllib.request.urlopen(url,timeout=5))['result']['status']
+if state['webhooks']['state'] != 'ready' or state['print_stats']['state'] in ('printing','paused') or state['pause_resume']['is_paused'] or state['virtual_sdcard']['is_active']:
+    raise SystemExit('Integration requires an idle printer. Use VIBR_PREPARE_ONLY=1 to prepare the environment.')
+PYIDLE
 STAMP=$(date +%Y%m%d_%H%M%S)
 link_file() {
  local target="$1" source="$2"
