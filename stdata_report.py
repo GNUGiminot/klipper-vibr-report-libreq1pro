@@ -1,14 +1,14 @@
 """Offline report for ShakeTune speed sweeps. No printer connection required."""
 import argparse
 from collections import defaultdict
-import html
 import io
 import json
 import re
+import time
 from pathlib import Path
 
 import numpy as np
-from vibr_report import F_LO, F_HI, psd
+from vibr_report import F_LO, F_HI, psd, find_peaks, speed_step, read_slicer, slicer_inputs, render_html
 
 NAME = re.compile(r'^vib_an(\d+)_(\d+)sp(\d+)_(\d+)(?:_|$)')
 
@@ -63,37 +63,51 @@ def records(paths):
                 if not mask.any():
                     raise ValueError(f'No samples in the analysis frequency band: {name}')
                 power = sum(spectrum for _, spectrum in spectra)[mask]
-                yield angle, speed, float(power.sum() * (bins[1] - bins[0])), float(bins[mask][power.argmax()])
+                energies = [float(spectrum[mask].sum() * (bins[1] - bins[0])) for _, spectrum in spectra]
+                yield angle, speed, energies, float(bins[mask][power.argmax()])
 
-def build_report(paths):
+def build_report(paths, gcode=None, accel=None):
     groups = defaultdict(list)
-    for angle, speed, energy, peak in records(paths):
-        groups[angle, speed].append((energy, peak))
+    for angle, speed, energies, peak in records(paths):
+        groups[angle, speed].append((energies, peak))
     if not groups:
         raise ValueError('No speed-sweep measurements found')
-    sections = []
+
+    series = []
     for angle in sorted({angle for angle, _ in groups}):
         rows = []
-        for (_, speed), values in sorted((key, vals) for key, vals in groups.items() if key[0] == angle):
-            energy = np.median([value[0] for value in values])
-            peaks = ', '.join(f'{peak:.1f}' for _, peak in values)
-            rows.append(f'<tr><td>{speed:g}</td><td>{energy:.4g}</td><td>{peaks}</td><td>{len(values)}</td></tr>')
-        sections.append(f'<h2>{angle:g}°</h2><table><thead><tr><th>мм/с</th><th>Энергия PSD</th><th>Пики, Гц</th><th>Замеры</th></tr></thead><tbody>{"".join(rows)}</tbody></table>')
-    sources = ', '.join(html.escape(path.name) for path in paths)
-    return ('<!doctype html><html lang="ru"><meta charset="utf-8"><title>ShakeTune — профиль скоростей</title>'
-            '<style>body{font:16px system-ui;max-width:860px;margin:2rem auto;padding:0 1rem}td,th{padding:.4rem 1rem;border-bottom:1px solid #ccc;text-align:right}</style>'
-            '<h1>Профиль скоростей ShakeTune</h1>'
-            f'<p>{sources}</p><p>Абсолютная энергия в полосе {F_LO:g}–{F_HI:g} Гц. '
-            'Для одинаковых скорости и угла указана медиана энергии, частоты пиков показаны для каждого замера.</p>'
-            + ''.join(sections) + '</html>')
+        for (measured_angle, speed), values in sorted(groups.items()):
+            # Each physical direction is normalized separately. Never merge 45° with 135°.
+            if measured_angle != angle:
+                continue
+            energies = [sum(axes) for axes, _peak in values]
+            median = float(np.median(energies))
+            axes, peak = min(values, key=lambda item: abs(sum(item[0]) - median))
+            rows.append(dict(speed=speed, energy=median, ex=axes[0], ey=axes[1], ez=axes[2],
+                             dom=peak, passes=[], repeats=len(values)))
+        maximum = max(max(row['energy'] for row in rows), 1e-30)
+        for row in rows:
+            row['level'] = 100.0 * row['energy'] / maximum
+            row['passes'] = [row['level']]
+        series.append(dict(label=f'{angle:g}°', rows=rows, peaks=find_peaks(rows),
+                           step=speed_step(rows), files=sum(row['repeats'] for row in rows)))
+    return render_html(dict(
+        **{key: series[0][key] for key in ('rows', 'peaks', 'step', 'files')},
+        series=series, labels=['медиана'], npass=1, compare=False, allow_up=False,
+        sources=[path.name for path in paths], slicer=slicer_inputs(read_slicer(str(gcode)) if gcode else {}, None),
+        gcode=gcode.name if gcode else None, accel=accel, quiet=35, peak=60,
+        date=time.strftime('%Y-%m-%d %H:%M'),
+    ))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('files', nargs='+', type=Path)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--gcode', type=Path, help='Orca G-code for current profile data')
+    parser.add_argument('--accel', type=int, help='Known measurement acceleration in mm/s²')
     args = parser.parse_args()
     try:
-        report = build_report(args.files)
+        report = build_report(args.files, args.gcode, args.accel)
         with args.output.open('x', encoding='utf-8') as output:
             output.write(report)
     except (OSError, ValueError, KeyError) as err:

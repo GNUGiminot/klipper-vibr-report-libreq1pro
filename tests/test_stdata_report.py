@@ -16,10 +16,11 @@ class SpeedReportTests(unittest.TestCase):
                 data = [dict(name=f'vib_an{angle}_00sp20_50_t', samples=samples) for angle in angles]
                 path.write_bytes(zstandard.ZstdCompressor().compress(''.join(json.dumps(row)+'\n' for row in data).encode()))
             report = build_report(paths)
-            self.assertIn('<h2>45°</h2>', report)
-            self.assertIn('<h2>135°</h2>', report)
-            self.assertEqual(report.count('<td>20.5</td>'), 2)
-            self.assertIn('<td>2</td></tr>', report)
+            payload = json.loads(report.split('const D = ', 1)[1].split(';\n', 1)[0])
+            self.assertEqual([s['label'] for s in payload['series']], ['45°', '135°'])
+            self.assertEqual([s['rows'][0]['speed'] for s in payload['series']], [20.5, 20.5])
+            self.assertEqual([s['rows'][0]['repeats'] for s in payload['series']], [2, 1])
+            self.assertIn('Что поменять в OrcaSlicer', report)
             paths[1].write_bytes(paths[1].read_bytes()[:-2])
             with self.assertRaises(ValueError):
                 build_report(paths)

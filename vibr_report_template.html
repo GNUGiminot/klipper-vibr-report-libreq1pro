@@ -61,6 +61,7 @@ ul { margin: 0; padding-left: 1.2em; }
 
   <section class="card">
     <h2>График</h2>
+    <label id="direction-row" hidden>Направление <select id="direction"></select></label>
     <div id="chart"></div>
     <p class="note">Зелёным — тихие зоны (уровень не выше порога «тихо» и не рядом с пиком). Красные крестики — пики вибраций: скорости, которых стоит избегать (как пики на графике ShakeTune). Вертикальные линии с номерами — ваши скорости из таблицы ниже, с учётом предела расхода.
       <span id="passnote"></span></p>
@@ -112,8 +113,8 @@ ul { margin: 0; padding-left: 1.2em; }
 <script>
 const D = /*__DATA__*/null;
 const $ = id => document.getElementById(id);
-const rows = D.rows;
-const S = rows.map(r => r.speed);
+let rows = D.rows;
+let S = rows.map(r => r.speed);
 const fmt = (x, nd = 0) => x == null ? "—" : x.toFixed(nd).replace(".", ",");
 
 function flowCap(maxvol, lw, layer) {
@@ -129,7 +130,7 @@ function levelAt(v) {
   return rows[rows.length - 1].level;
 }
 // местные пики (как у ShakeTune) считает скрипт; рядом с пиком (±1 шаг теста) — не тихо, даже при низком уровне
-const PEAKS = D.peaks || [], STEP = D.step || 5;
+let PEAKS = D.peaks || [], STEP = D.step || 5;
 rows.forEach(r => { if (!r.passes) r.passes = [r.level]; });
 const NPASS = rows[0].passes.length;
 const LABELS = D.labels || rows[0].passes.map((x, k) => `проход ${k + 1}`);
@@ -186,7 +187,7 @@ const tag = v => {
 
 function chart(q, p, feats) {
   const W = 1000, H = 330, L = 44, R = 14, T = 14, B = 34;
-  const x0 = S[0], x1 = S[S.length - 1];
+  const x0 = S[0], x1 = S.length > 1 ? S[S.length - 1] : x0 + 1;
   const X = v => L + (v - x0) / (x1 - x0 || 1) * (W - L - R);
   const Y = l => T + (1 - l / 100) * (H - T - B);
   const step = S.length > 1 ? (S[1] - S[0]) / 2 : 1;
@@ -231,9 +232,9 @@ function render() {
   });
   chart(q, p, feats);
   const ph = NPASS > 1 ? LABELS.map(l => `<th>${l[0].toUpperCase() + l.slice(1)}</th>`).join("") : "";
-  $("data").innerHTML = `<tr><th>Скорость, мм/с</th><th>Уровень</th><th>Оценка</th>${ph}<th>X</th><th>Y</th><th>Z</th><th>Главная частота, Гц</th></tr>` +
-    rows.map(r => `<tr><td class="num">${fmt(r.speed)}</td><td class="num">${fmt(r.level, 1)}%</td><td>${tag(verdict(r.level, r.speed, q, p))}${PEAKS.includes(r.speed) ? " <b style=\"color:var(--bad)\">пик</b>" : ""}</td>
-      ${NPASS > 1 ? r.passes.map(x => `<td class="num">${fmt(x, 0)}%</td>`).join("") : ""}<td class="num">${r.ex.toPrecision(3)}</td><td class="num">${r.ey.toPrecision(3)}</td><td class="num">${r.ez.toPrecision(3)}</td><td class="num">${fmt(r.dom)}</td></tr>`).join("");
+  $("data").innerHTML = `<tr><th>Скорость, мм/с</th><th>Уровень</th><th>Оценка</th>${ph}<th>X</th><th>Y</th><th>Z</th><th>Главная частота, Гц</th>${D.series ? '<th>Записей</th>' : ''}</tr>` +
+    rows.map(r => `<tr><td class="num">${fmt(r.speed, Number.isInteger(r.speed) ? 0 : 2)}</td><td class="num">${fmt(r.level, 1)}%</td><td>${tag(verdict(r.level, r.speed, q, p))}${PEAKS.includes(r.speed) ? " <b style=\"color:var(--bad)\">пик</b>" : ""}</td>
+      ${NPASS > 1 ? r.passes.map(x => `<td class="num">${fmt(x, 0)}%</td>`).join("") : ""}<td class="num">${r.ex.toPrecision(3)}</td><td class="num">${r.ey.toPrecision(3)}</td><td class="num">${r.ez.toPrecision(3)}</td><td class="num">${fmt(r.dom)}</td>${D.series ? '<td>' + r.repeats + '</td>' : ''}</tr>`).join("");
 }
 
 $("rec").innerHTML = `<tr><th>№</th><th>Что</th><th>Сейчас, мм/с</th><th>Предел расхода</th><th>Фактически</th><th>Вибрации</th><th>Оценка</th><th>Поставить</th><th>Пояснение</th></tr>` +
@@ -241,7 +242,7 @@ $("rec").innerHTML = `<tr><th>№</th><th>Что</th><th>Сейчас, мм/с</
     <td><input data-i="${i}" type="number" step="5" value="${f.speed == null ? "" : f.speed}" aria-label="${f.name}, мм/с"></td>
     <td class="num" id="ccap${i}"></td><td class="num" id="ceff${i}"></td><td class="num" id="clvl${i}"></td>
     <td id="cver${i}"></td><td class="num" id="crec${i}"></td><td class="note" id="cnote${i}"></td></tr>`).join("");
-$("sub").textContent = `Замеров: ${D.files}` + (NPASS > 1 ? (D.compare ? `, сравнение тестов: ${NPASS} (уровень — среднее)` : `, проходов: ${NPASS} (уровень — среднее)`) : "") + `, скорости ${fmt(S[0])}–${fmt(S[S.length - 1])} мм/с, ускорение теста ${D.accel} мм/с². ` +
+$("sub").textContent = `Замеров: ${D.files}` + (NPASS > 1 ? (D.compare ? `, сравнение тестов: ${NPASS} (уровень — среднее)` : `, проходов: ${NPASS} (уровень — среднее)`) : "") + `, скорости ${fmt(S[0])}–${fmt(S[S.length - 1])} мм/с, ускорение теста ${D.accel == null ? "не указано" : D.accel + " мм/с²"}. ` +
   (D.gcode ? `Скорости слайсера — из «${D.gcode}».` : "G-code не найден — введите скорости вручную.") + ` Отчёт от ${D.date}.`;
 // Пластики: имя + макс. расход; хранятся в браузере (общие для всех отчётов), без хранилища — только на эту сессию
 const PKEY = "vibr-report-plastics", AKEY = "vibr-report-plastic-active";
@@ -281,6 +282,22 @@ if (NPASS > 1) $("passnote").textContent = D.compare
   : `Синяя линия — среднее ${NPASS} проходов, по ней считаются пики и рекомендации; серые пунктиры — отдельные проходы. Если они сильно расходятся, повторите тест.`;
 $("layer").value = D.slicer.layer;
 $("quiet").value = D.quiet; $("peak").value = D.peak;
+if (D.series?.length) {
+  $("direction-row").hidden = false;
+  D.series.forEach((series, index) => $("direction").add(new Option(series.label, index)));
+  const updateDirection = () => {
+    const series = D.series[Number($("direction").value)];
+    rows = series.rows;
+    S = rows.map(r => r.speed);
+    PEAKS = series.peaks;
+    STEP = series.step || 5;
+    $("sub").textContent = `ShakeTune · ${series.label} · замеров: ${series.files} · ${S[0]}–${S.at(-1)} мм/с. ${D.sources.join(", ")}`;
+    $("passnote").textContent = "Каждое направление нормировано отдельно. Рекомендации относятся только к выбранному направлению и не заменяют проверку модели.";
+    render();
+  };
+  $("direction").addEventListener("change", updateDirection);
+  updateDirection();
+}
 document.addEventListener("input", e => { if (e.target.tagName === "INPUT" && e.target.id !== "pname") render(); });
 render();
 </script>

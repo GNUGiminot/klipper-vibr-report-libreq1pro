@@ -499,6 +499,12 @@ def write_csv(path, header, rows):
             fh.write(";".join(r) + "\r\n")
 
 
+def render_html(data):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vibr_report_template.html")
+    with io.open(path, encoding="utf-8") as template:
+        return template.read().replace("/*__DATA__*/null", json.dumps(data, allow_nan=False).replace("</", "<\\/"))
+
+
 def main():
     ap = argparse.ArgumentParser(description="Отчёт «вибрации по скоростям» (VIBR_TEST / ShakeTune)")
     ap.add_argument("--input", nargs="*",
@@ -591,10 +597,7 @@ def main():
     data = {"rows": rows, "slicer": sl, "gcode": os.path.basename(gcode) if gcode else None,
             "files": len(recs), "npass": npass, "labels": labels, "compare": is_cmp, "allow_up": bool(a.allow_up), "accel": a.accel, "quiet": a.quiet, "peak": a.peak, "peaks": peaks, "step": step,
             "date": time.strftime("%Y-%m-%d %H:%M")}
-    tpl_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vibr_report_template.html")
-    with io.open(tpl_path, encoding="utf-8") as fh:
-        html = fh.read()
-    html = html.replace("/*__DATA__*/null", json.dumps(data).replace("</", "<\\/"))
+    html = render_html(data)
     out_html = os.path.join(a.out, "vibr_report_%s.html" % stamp)
     with io.open(out_html, "w", encoding="utf-8") as fh:
         fh.write(html)
