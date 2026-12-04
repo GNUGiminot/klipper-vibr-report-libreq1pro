@@ -7,3 +7,5 @@
 - install.sh, start.sh, stop.sh, uninstall.sh: local installation and scoped worker lifecycle.
 - tests/: synthetic and configuration checks, no hardware movement.
 - conversations/: task notes, no access tokens.
+
+- `stdata_report.py` — автономный HTML-отчёт по скоростным замерам ShakeTune, запуск через `start.sh --stdata`.
